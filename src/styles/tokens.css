@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0a0a0b;
+  --panel: rgba(255, 255, 255, 0.03);
+  --panel-hover: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --text: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --accent: #41dbb2;
+  --accent-soft: rgba(65, 219, 178, 0.12);
+  --danger: #eb5757;
+  --warn: #f2c94c;
+  --up: #6fcf97;
+  --down: var(--danger);
+  --compare-1: #7c8cff;
+  --compare-2: #f2c94c;
+  --compare-3: #c084fc;
+  --compare-4: #f78c6b;
+  --compare-5: #5ec4ff;
+  --compare-6: #a1a1aa;
+
+  --font-workbench: "Inter Variable", "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --size-label: 11px;
+  --size-caption: 12px;
+  --size-body: 13px;
+  --size-control: 14px;
+  --size-heading: 16px;
+  --size-heading-lg: 20px;
+  --size-kpi: 32px;
+  --size-kpi-main: 40px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-body: -0.01em;
+  --letter-spacing-label: 0.02em;
+
+  --space-unit: 4px;
+  --space-4: var(--space-unit);
+  --space-8: calc(2 * var(--space-unit));
+  --space-12: calc(3 * var(--space-unit));
+  --space-16: calc(4 * var(--space-unit));
+  --space-20: calc(5 * var(--space-unit));
+  --space-24: calc(6 * var(--space-unit));
+  --space-32: calc(8 * var(--space-unit));
+  --radius-control: 8px;
+  --radius-chip: 6px;
+  --shadow-flyout: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --motion-fast: 160ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-hover: var(--panel-hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--text);
+  --color-ink-secondary: var(--text-2);
+  --color-ink-muted: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-compare-1: var(--compare-1);
+  --color-compare-2: var(--compare-2);
+  --color-compare-3: var(--compare-3);
+  --color-compare-4: var(--compare-4);
+  --color-compare-5: var(--compare-5);
+  --color-compare-6: var(--compare-6);
+  --font-sans: var(--font-workbench);
+  --text-label: var(--size-label);
+  --text-caption: var(--size-caption);
+  --text-body: var(--size-body);
+  --text-control: var(--size-control);
+  --text-heading: var(--size-heading);
+  --text-heading-lg: var(--size-heading-lg);
+  --text-kpi: var(--size-kpi);
+  --text-kpi-main: var(--size-kpi-main);
+  --font-weight-normal: var(--weight-regular);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-semibold);
+  --tracking-normal: var(--tracking-body);
+  --tracking-label: var(--letter-spacing-label);
+  --spacing: var(--space-unit);
+  --radius-lg: var(--radius-control);
+  --radius-md: var(--radius-chip);
+  --shadow-popover: var(--shadow-flyout);
+}

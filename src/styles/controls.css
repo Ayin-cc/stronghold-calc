@@ -1,0 +1,81 @@
+/* ───── 下拉框：可定制原生 select（Chrome 135+），不支持时退回深色原生弹层 ───── */
+select.control {
+  color: var(--text);
+  font: inherit;
+  font-size: var(--size-control);
+  min-block-size: 32px;
+  cursor: pointer;
+}
+select.control:focus-visible { border-color: var(--accent); }
+
+@supports (appearance: base-select) {
+  select.control,
+  select.control::picker(select) { appearance: base-select; }
+
+  select.control {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding-inline: var(--space-12) var(--space-8);
+    transition: border-color var(--motion-fast) var(--motion-ease), background var(--motion-fast) var(--motion-ease);
+  }
+  select.control:open { border-color: var(--line-strong); background: var(--panel-hover); }
+  select.control > button { display: contents; }
+  select.control selectedcontent { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+
+  select.control::picker-icon {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-start: auto;
+    border-inline-end: 1.5px solid var(--text-3);
+    border-block-end: 1.5px solid var(--text-3);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform var(--motion-fast) var(--motion-ease);
+  }
+  select.control:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+
+  select.control::picker(select) {
+    margin-block: var(--space-4);
+    padding: var(--space-4);
+    min-inline-size: anchor-size(width);
+    max-block-size: min(360px, 60vh);
+    overflow-y: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    box-shadow: var(--shadow-flyout);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease),
+      overlay var(--motion-fast) allow-discrete, display var(--motion-fast) allow-discrete;
+  }
+  select.control:open::picker(select) { opacity: 1; transform: none; }
+  @starting-style {
+    select.control:open::picker(select) { opacity: 0; transform: translateY(-4px); }
+  }
+
+  select.control option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    padding: 7px var(--space-8);
+    border-radius: var(--radius-chip);
+    color: var(--text-2);
+    background: transparent;
+    font-size: var(--size-control);
+    cursor: pointer;
+  }
+  select.control option:hover, select.control option:focus-visible { color: var(--text); background: var(--panel-hover); outline: none; }
+  select.control option:checked { color: var(--accent); background: var(--accent-soft); }
+  select.control option::checkmark { order: 1; margin-inline-start: auto; content: '✓'; color: var(--accent); font-size: var(--size-caption); }
+  select.control option:not(:checked)::checkmark { visibility: hidden; }
+}
+
+/* ───── 滚动条：细、低对比，悬停加深 ───── */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
+*:hover { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  select.control, select.control::picker(select), select.control::picker-icon { transition: none; }
+}
