@@ -12,6 +12,8 @@ const staticDir = fileURLToPath(new URL('../dist/', import.meta.url))
 const site = existsSync(staticDir) ? sirv(staticDir) : undefined
 const example = JSON.stringify(mlynarExample, null, 2) + '\n'
 const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+/** MCP 返回的网页配置链接指向这里；网页另行部署时用 SITE_URL 指定。 */
+const siteUrl = process.env.SITE_URL ?? `http://127.0.0.1:${port}/`
 const mcpHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`])
 
 createServer(async (req, res) => {
@@ -23,7 +25,7 @@ createServer(async (req, res) => {
       return
     }
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
-    const mcp = createCalculatorMcp()
+    const mcp = createCalculatorMcp({ siteUrl })
     res.once('close', () => { void mcp.close() })
     try {
       await mcp.connect(transport)

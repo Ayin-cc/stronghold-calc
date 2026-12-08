@@ -2,6 +2,30 @@
 
 ## 2026-12-08
 
+### 新增：MCP 截图导入、转职与对比表图片
+
+- **`calculate`**
+  - `transfer` 填盟约名即转职：自动装备变形同构体和该盟约的转职道具，默认进阶。维多利亚取维式重锤；`equipment` 里已有该盟约的转职道具时沿用它。未设置该盟约时添加为 0 层、满档。超出装备槽时报错，没有转职道具的盟约不能转职。
+  - 装备名后加“+”表示进阶，只写名称时按进阶。
+  - 结果末尾附网页配置链接。网页另行部署时，用环境变量 `SITE_URL` 指定链接地址。
+- **`compare`**
+  - 可传 `configs`（参数同 `calculate`，可加 `name`）、`links`（网页配置链接，可配 `names`）、`presets` 或 `file` 四种输入之一。
+  - `selected` 指定涨跌基准项。
+  - 返回与网页对比表相同列和涨跌标签的对比表图片，以及叠加曲线。
+- **限伤提示**：触发限伤时，文字结果带 `⚠` 提示，对比表在该项名称旁标“限伤”，`structuredContent.rows[].hitLimit` 给出说明。`calculate` 传 `"hitLimit": false` 可关闭。
+- **截图导入**
+  - 新增提示 `screenshot_import`，给出完整步骤。
+  - **`icon_reference`**：返回盟约与装备的图标对照图和名称列表。盟约图每格依次是三种终端主题的配色：卫戍协议终端、“全能的”可露希尔、乌萨斯齐心团。
+  - **`import_loadout`**：把读出的盟约、层数和装备套进配置，返回匹配表（`structuredContent.matches`）、未识别项及候选、提醒和网页链接。
+    - 名称按精确、简称、同音、形近或部分名称依次匹配。
+    - 盟约档位按罗马数字对应激活人数；不给档位时沿用原配置，否则按满档。
+    - 认出任一件装备就整体替换原装备；一件都没认出时保留原装备并提醒。
+    - 支持 `base` 合并、`replace` 清空、`transfer`/`transferTier` 转职。
+    - 传 `operator` 时同时计算。同一干员只改阶级时，保留原技能。
+- **图标对照图**：由新增的 `npm run icons` 从引擎素材生成，构建到 `dist/assets/reference/`。只部署 MCP 时，用 `REFERENCE_DIR` 指向该目录。
+- 新增 `src/server/loadout.test.ts`、`src/server/mcp.test.ts`，通过内存连接调用全部工具。说明见 [docs/MCP.md](docs/MCP.md)。
+- 缺陷清单移除待复现的“特质加成不生效”条目。
+
 ### 新增：按限伤计算对 Boss 的单次伤害
 
 对 Boss 的单次伤害向上取整后达到 300000 时，整次作废记 0，不截断到上限。默认开启，情景选项「按限伤计算」（`hitLimit: false`）可以关闭。数值来自社区反馈与同人复刻 [sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) 的拆包记录，待官方确认。

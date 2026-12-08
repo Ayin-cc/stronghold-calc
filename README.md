@@ -29,7 +29,10 @@ npm run dev        # http://127.0.0.1:5180
 ```powershell
 npm --prefix engine ci
 npm --prefix engine run assets
+npm run icons
 ```
+
+`npm run icons` 用下载的素材生成 MCP 截图导入用的盟约和装备图标对照图，随素材一起构建到 `dist/assets/reference/`。
 
 ```powershell
 npm run build
@@ -40,7 +43,7 @@ npm run preview
 
 ### Node.js 服务与 MCP
 
-在已安装依赖的构建环境中执行 `npm run build:server`。将根目录的 `package.json`、`package-lock.json` 和完整的 **`dist-server/`** 复制到目标目录。要让同一服务同时提供网页，再把 `npm run build` 生成的 **`dist/`** 放在同一级。
+在已安装依赖的构建环境中执行 `npm run build:server`。将根目录的 `package.json`、`package-lock.json` 和完整的 **`dist-server/`** 复制到目标目录。要让同一服务同时提供网页，再把 `npm run build` 生成的 **`dist/`** 放在同一级。MCP 的 `icon_reference` 从同级 `dist/assets/reference/` 读取图标对照图；只部署 MCP 时，把构建机上生成的该目录复制到目标机，并用环境变量 `REFERENCE_DIR` 指向它。
 
 在目标目录安装运行依赖并启动服务。
 
@@ -95,6 +98,8 @@ npm start
 ## MCP
 
 - `calculate` 计算单个干员的 DPS、伤害分项和技能周期，接受干员、配装、盟约、Boss 等参数。
-- `compare` 对比 2–6 套配置，接受预设名称列表或网页导出的 JSON 对象。
+- `compare` 对比 2–6 套配置，接受与 `calculate` 相同的参数列表、网页配置链接、预设名称或网页导出的 JSON，返回对比表图片和叠加曲线。
+- `calculate` 和 `compare` 的配置都可以用 `transfer` 转职：装备变形同构体和对应盟约的转职道具，受装备槽限制。
+- `icon_reference` 和 `import_loadout` 用于截图导入：前者给出盟约和装备的图标对照图，后者把读出的盟约、层数和装备套进配置并返回网页链接，干员在网页里手动更换。提示 `screenshot_import` 给出完整步骤。
 
-两个工具都返回文本、结构化数据和 PNG 图表。参数示例见 [MCP 接入](docs/MCP.md)。
+计算默认按限伤处理（对 Boss 的单次伤害达到 300000 时整次作废），触发时结果中会说明。参数示例见 [MCP 接入](docs/MCP.md)。
