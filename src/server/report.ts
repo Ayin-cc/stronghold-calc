@@ -2,7 +2,7 @@ import { init, use } from 'echarts/core'
 import { LineChart, type LineSeriesOption } from 'echarts/charts'
 import { GridComponent, LegendComponent, TitleComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
-import { Resvg } from '@resvg/resvg-js'
+import { FALLBACK_FAMILY, renderPng } from './outline'
 import { runCalculation, resolveWindow } from '../calc/sample'
 import { formatInteger, formatSeconds, formatWan, movingDps } from '../calc/series'
 import { bondById, bossById, equipById, modeById, modeLabel, operatorById, skills } from '../data'
@@ -77,7 +77,6 @@ export function buildReport(file: CompareFile) {
 }
 
 const palette = ['#41dbb2', '#8f9dff', '#f2c94c', '#f78c9d', '#5ec4ff', '#c084fc']
-const font = process.platform === 'win32' ? 'Microsoft YaHei' : 'Noto Sans CJK SC'
 
 export function renderReport(report: ReturnType<typeof buildReport>) {
   const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 1040, height: 725 })
@@ -88,7 +87,7 @@ export function renderReport(report: ReturnType<typeof buildReport>) {
   const labels = report.rows.map((row, index) => `${index + 1} ${Array.from(row.name).slice(0, 18).join('')}`)
   try {
     chart.setOption({
-      animation: false, backgroundColor: '#101923', textStyle: { fontFamily: font }, color: palette,
+      animation: false, backgroundColor: '#101923', textStyle: { fontFamily: FALLBACK_FAMILY }, color: palette,
       title: [
         { text: report.title, subtext: report.time, left: 30, top: 17, textStyle: { color: '#edf5f8', fontSize: 25 }, subtextStyle: { color: '#b5bcc9', fontSize: 16 } },
         { text: '累计伤害', left: 30, top: 107, textStyle: { color: '#edf5f8', fontSize: 19 } },
@@ -103,7 +102,7 @@ export function renderReport(report: ReturnType<typeof buildReport>) {
           lineStyle: { width: 2.5, color: palette[index] }, itemStyle: { color: palette[index] },
         }))),
     })
-    return new Resvg(chart.renderToSVGString(), { font: { defaultFontFamily: font } }).render().asPng()
+    return renderPng(chart.renderToSVGString())
   } finally {
     chart.dispose()
   }
@@ -158,5 +157,5 @@ export function renderTable(report: ReturnType<typeof buildReport>) {
     })
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`
-  return new Resvg(svg, { font: { defaultFontFamily: font } }).render().asPng()
+  return renderPng(svg)
 }

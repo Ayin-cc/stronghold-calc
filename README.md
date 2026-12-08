@@ -135,7 +135,7 @@ npm ci --omit=dev
 npm start
 ```
 
-服务默认监听 `127.0.0.1:8787`，访问 `/healthz` 可检查状态。MCP 客户端连接 `http://127.0.0.1:8787/mcp`，使用 Streamable HTTP。Linux 上需要安装 Noto Sans CJK SC 以便渲染中文图表。
+服务默认监听 `127.0.0.1:8787`，访问 `/healthz` 可检查状态。MCP 客户端连接 `http://127.0.0.1:8787/mcp`，使用 Streamable HTTP。图表文字先用思源黑体（Noto Sans CJK SC）的 OTF 文件转成矢量路径再渲染，Linux 上需要安装它（默认在 `/usr/share/fonts/google-noto-cjk/` 等常见位置查找）；也可以用环境变量 `REPORT_FONT` 指定任一 TTF/OTF 中文字体文件。找不到字体时退回逐段渲染文字，速度会慢很多。内存较小的机器建议用 `NODE_OPTIONS=--max-old-space-size=256` 限制堆大小。
 
 ## 开发文档
 

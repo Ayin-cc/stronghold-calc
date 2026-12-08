@@ -77,4 +77,4 @@ MCP 入口供本机客户端访问。公开网页可以单独发布静态构建�
 
 计算类工具返回文本结果、`structuredContent` 和 `image/png` 图片：`compare` 依次是对比表和曲线，`calculate` 只有曲线。程序读取 `structuredContent.rows` 获取每套配置、伤害指标、伤害分项、开技时刻、限伤说明和备注。`import_loadout` 的匹配表在 `structuredContent.matches`，另有 `link`、`config`、`unmatched` 和 `warnings`；传 `operator` 时同时带上计算结果的 `rows`。
 
-修改工具名称、入参或返回结构时，从 [`src/server/mcp.ts`](../src/server/mcp.ts)核对 schema，在 [`configs.ts`](../src/server/configs.ts)调整配置解析，在 [`loadout.ts`](../src/server/loadout.ts)维护名称匹配、导入与转职，在 [`report.ts`](../src/server/report.ts)维护结果、对比表和曲线图。[`mcp.test.ts`](../src/server/mcp.test.ts)通过内存连接调用全部工具；重新构建后再用 MCP 客户端列出工具，各调用一次，检查结构化行数和图片。
+修改工具名称、入参或返回结构时，从 [`src/server/mcp.ts`](../src/server/mcp.ts)核对 schema，在 [`configs.ts`](../src/server/configs.ts)调整配置解析，在 [`loadout.ts`](../src/server/loadout.ts)维护名称匹配、导入与转职，在 [`report.ts`](../src/server/report.ts)维护结果、对比表和曲线图。出图前 [`outline.ts`](../src/server/outline.ts)把 SVG 文字转成矢量路径，resvg 只负责光栅化；新增文字样式（字号、粗细、对齐、基线）时在这里核对。[`mcp.test.ts`](../src/server/mcp.test.ts)通过内存连接调用全部工具；重新构建后再用 MCP 客户端列出工具，各调用一次，检查结构化行数和图片。
