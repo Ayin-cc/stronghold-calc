@@ -1,0 +1,46 @@
+name: 功能故障
+description: 网页、MCP 工具或部署出错，例如报错、卡住、显示异常、链接无法还原
+title: "[故障] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出问题的部分
+      options:
+        - 网页
+        - MCP 工具
+        - 构建或部署
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 网页问题请附带 `#v1.` 配置链接；MCP 问题请附带工具名和完整参数。
+      placeholder: |
+        1. 打开配置链接 ...
+        2. 点击 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 报错信息、控制台输出或截图。
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      description: 浏览器和版本；MCP 填客户端名称；构建问题填 Node.js 版本与系统。
+      placeholder: 例如：Chrome 142 / Windows 11

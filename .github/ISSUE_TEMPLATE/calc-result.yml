@@ -1,0 +1,72 @@
+name: 计算结果不符
+description: 伤害、DPS、开技时间或击杀用时与游戏实测不一致
+title: "[计算] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请附上网页地址栏里带 `#v1.` 的完整链接，它包含干员、技能、盟约、装备、Boss 和情景设置，可以直接还原你的配置。
+  - type: input
+    id: link
+    attributes:
+      label: 配置链接
+      description: 网页地址栏中带 `#v1.` 的完整地址。对比多套配置时可以改用「导出 JSON」，作为附件上传。
+      placeholder: "http://127.0.0.1:5180/#v1...."
+    validations:
+      required: true
+  - type: input
+    id: operator
+    attributes:
+      label: 干员与技能
+      placeholder: 例如：精锐玛恩纳 S3
+    validations:
+      required: true
+  - type: dropdown
+    id: metric
+    attributes:
+      label: 不符的数值
+      multiple: true
+      options:
+        - 总伤 / 累计伤害
+        - DPS
+        - 开技时刻或输出周期
+        - 击杀用时
+        - 单次伤害或伤害分项
+        - 盟约、装备或特质加成
+        - 限伤判定
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: speed
+    attributes:
+      label: 时间口径
+      description: 网页默认按现实 2 倍速显示，可切到逻辑 1 倍速。
+      options:
+        - 现实 2 倍速（默认）
+        - 逻辑 1 倍速
+    validations:
+      required: true
+  - type: textarea
+    id: compare
+    attributes:
+      label: 计算器结果与实测
+      description: 分别写计算器给出的数值、游戏中的实测值，以及读数的时刻或窗口。
+      placeholder: |
+        计算器：60 秒总伤 1,234,567
+        实测：60 秒总伤约 1,100,000（结算界面）
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 实测依据
+      description: 结算截图、录像片段或时间戳，以及测试时的条件（规程等级、Boss 是否攻击该干员、是否被击倒等）。
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充
+      description: 你认为可能有关的机制，或结果中「假设」「近似」说明里你不认同的部分。
