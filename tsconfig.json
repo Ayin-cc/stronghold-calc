@@ -14,9 +14,9 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
     "paths": {
-      "@engine/*": ["./.cache/stronghold-engine/src/engine/*"],
-      "@engine-ui/*": ["./.cache/stronghold-engine/src/ui/lib/*"],
-      "@gamedata/*": ["./.cache/stronghold-engine/src/data/generated/*"]
+      "@engine/*": ["./engine/src/engine/*"],
+      "@engine-ui/*": ["./engine/src/ui/lib/*"],
+      "@gamedata/*": ["./engine/src/data/generated/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

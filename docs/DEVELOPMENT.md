@@ -1,6 +1,6 @@
 # 开发指南
 
-使用 Node.js 24 及以上版本，按 [README](../README.md#启动)初始化子模块、安装依赖并准备引擎。运行 `npm run dev` 后打开 `http://127.0.0.1:5180`。准备图片素材的方法见[引擎维护](ENGINE.md#素材)。
+使用 Node.js 24 及以上版本，按 [README](../README.md#启动)安装依赖。计算引擎在 [`engine/`](../engine)，维护方法见[引擎维护](ENGINE.md)。运行 `npm run dev` 后打开 `http://127.0.0.1:5180`。准备图片素材的方法见[引擎维护](ENGINE.md#素材)。
 
 ## 代码入口
 

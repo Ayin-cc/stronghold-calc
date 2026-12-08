@@ -7,13 +7,11 @@
 用 Git 克隆仓库，并在仓库根目录使用 Node.js 24 及以上版本运行以下命令。
 
 ```powershell
-git submodule update --init --recursive
 npm ci
-npm run engine:prepare
 npm run dev        # http://127.0.0.1:5180
 ```
 
-[`vendor/stronghold-dps-calculator`](vendor/stronghold-dps-calculator) 是指向原仓库的 Git 子模块。本项目的计算改动保存在 [`patches/stronghold-engine.patch`](patches/stronghold-engine.patch)，`npm run engine:prepare` 将补丁应用到本地构建目录。
+计算引擎位于 [`engine/`](engine)，源自 [qingjingshenghuo/stronghold-dps-calculator](https://github.com/qingjingshenghuo/stronghold-dps-calculator)（MIT），已在本项目中修改，来源声明见 [engine/README.md](engine/README.md)。
 
 | 命令 | 作用 |
 |---|---|
@@ -26,11 +24,11 @@ npm run dev        # http://127.0.0.1:5180
 
 ### 静态网页
 
-完成「启动」一节中的子模块初始化、依赖安装和引擎准备后即可构建。可按需[下载图标](docs/ENGINE.md#素材)供本地使用。
+完成「启动」一节中的依赖安装后即可构建。可按需[下载图标](docs/ENGINE.md#素材)供本地使用。
 
 ```powershell
-npm --prefix .cache/stronghold-engine ci
-npm --prefix .cache/stronghold-engine run assets
+npm --prefix engine ci
+npm --prefix engine run assets
 ```
 
 ```powershell
@@ -42,7 +40,7 @@ npm run preview
 
 ### Node.js 服务与 MCP
 
-在已安装依赖并准备好引擎的构建环境中执行 `npm run build:server`。将根目录的 `package.json`、`package-lock.json` 和完整的 **`dist-server/`** 复制到目标目录。要让同一服务同时提供网页，再把 `npm run build` 生成的 **`dist/`** 放在同一级。
+在已安装依赖的构建环境中执行 `npm run build:server`。将根目录的 `package.json`、`package-lock.json` 和完整的 **`dist-server/`** 复制到目标目录。要让同一服务同时提供网页，再把 `npm run build` 生成的 **`dist/`** 放在同一级。
 
 在目标目录安装运行依赖并启动服务。
 

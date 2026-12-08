@@ -1,0 +1,19 @@
+{
+  "name": "garrison-dps",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node node_modules/vitest/vitest.mjs run --maxWorkers=1",
+    "data": "node tools/fetch-gamedata.ts && node tools/extract/index.ts",
+    "assets": "node tools/fetch-assets.ts",
+    "coverage": "node tools/engine-coverage.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "sharp": "^0.35.5",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

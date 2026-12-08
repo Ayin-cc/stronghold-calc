@@ -1,0 +1,30 @@
+{
+  "source": "Kengxxiao/ArknightsGameData",
+  "commit": "9a71210244df6a1db918b9637a43418c4727a5fd",
+  "dataVersion": "80.0.0",
+  "activityId": "act3autochess",
+  "activityVersion": "V3_1_1",
+  "generatedAt": "2026-12-03T10:07:51.735Z",
+  "cultivation": {
+    "1": {
+      "atk": 1,
+      "def": 1,
+      "maxHp": 1
+    },
+    "1001": {
+      "atk": 1.05,
+      "def": 1.05,
+      "maxHp": 1
+    },
+    "2001": {
+      "atk": 1.1,
+      "def": 1.05,
+      "maxHp": 1.05
+    },
+    "2060": {
+      "atk": 1.1,
+      "def": 1.1,
+      "maxHp": 1.1
+    }
+  }
+}

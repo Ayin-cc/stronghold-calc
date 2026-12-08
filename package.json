@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "engine:prepare": "node scripts/prepare-engine.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:server": "node scripts/build-server.mjs",
