@@ -11,12 +11,12 @@ import { battleEffects, type BattleEffects } from './effects/common.ts';
 import { grantedSkillBonds } from './effects/granted-skill-bonds.ts';
 import { applyBonds, memberBondIds } from './effects/bonds.ts';
 import { applyEquips, combineEquips } from './effects/equips.ts';
-import { equipCurve, timedDamageScaleAt } from './equip-curve.ts';
+import { equipCurve, scaleWindows, timedDamageScaleAt } from './equip-curve.ts';
 import { record } from './effects/common.ts';
 import { applyGarrisons } from './effects/garrisons.ts';
 import { combatTarget } from './damage.ts';
 import { firstSkillAt, leftLimit, skillEvents, tickCount, timeline } from './timeline.ts';
-import { damage } from './damage.ts';
+import { BOSS_HIT_LIMIT, currentHitLimit, damage, hitPeak, noteCancelled, withHitLimit, withHitScale } from './damage.ts';
 import { firstCrossing, swiftDraw, swiftReadCount, withExpectedRenewals, withSwiftPath } from './swift.ts';
 import { swiftExpectation } from './swift-expectation.ts';
 import { kazimierzSource } from './effects/skill-bonds.ts';
@@ -36,16 +36,29 @@ function memo(at: (t: number) => number): (t: number) => number {
   return t => { let v = cache.get(t); if (v === undefined) { v = at(t); cache.set(t, v); } return v; };
 }
 /**
- * 叠加伤害（竞技旗倍率、灼燃、六人叙拉古跳伤）后的击杀用时。原时间轴没有提前击杀（处决）时，直接求叠加曲线越过血量的时刻；
- * 有处决时，按「t 时刻的叠加伤害 E(t) 预先扣除」后的剩余血量沿用原时间轴的击杀判定：最早满足 原轴击杀用时(血量 − E(t)) ≤ t 的 t。
+ * 叠加伤害（竞技旗倍率、灼燃、六人叙拉古跳伤）后的击杀用时：按「t 时刻的叠加伤害 E(t) = 叠加曲线 − 原轴」预先扣除后的剩余血量，
+ * 沿用原时间轴的击杀判定（含处决），取最早满足 原轴击杀用时(血量 − E(t)) ≤ t 的 t。没有处决时等同于叠加曲线越过血量的时刻。
+ * 原轴靠伤害打满血量时也要这样判定：叠加伤害可能推迟击杀（如竞技旗作废前期命中），让处决先发生。
  */
 function overlayKill(curve: (t: number) => number, raw: (t: number) => number, killAt: (h: number) => number, baseKill: number, hp: number, rate: number) {
   if (!Number.isFinite(hp)) return Infinity;
   const guess = Math.min(Number.isFinite(baseKill) ? baseKill : Infinity, hp / Math.max(rate, 1e-9));
-  if (!Number.isFinite(baseKill) || raw(baseKill) >= hp * (1 - 1e-9)) return firstCrossing(curve, hp, Number.isFinite(guess) ? guess : 1);
+  const plain = firstCrossing(curve, hp, Number.isFinite(guess) ? guess : 1);
   const done = (t: number) => killAt(Math.max(0, hp - (curve(t) - raw(t)))) <= t + 1e-9;
   if (done(0)) return 0;
-  let lo = 0, hi = baseKill;
+  let lo = 0, hi = plain;
+  if (Number.isFinite(hi)) {
+    // 叠加曲线越过血量时原轴判定理应已击杀；数值上不满足时以越过时刻为准。
+    if (!done(hi)) return hi;
+  } else {
+    // 叠加曲线到不了血量，仍可能靠处决击杀：从原轴击杀时刻向后找上界。
+    if (!Number.isFinite(baseKill)) return Infinity;
+    hi = baseKill;
+    for (let i = 0; !done(hi); i++) {
+      if (i >= 12) return Infinity;
+      lo = hi; hi *= 2;
+    }
+  }
   for (let i = 0; i < 60 && hi - lo > 1e-7; i++) { const mid = (lo + hi) / 2; if (done(mid)) hi = mid; else lo = mid; }
   return hi;
 }
@@ -65,6 +78,17 @@ interface Deployment {
 }
 
 export function calculate(raw: CalcInput): CalcResult {
+  const limit = raw.scenario?.hitLimit === false ? Infinity : BOSS_HIT_LIMIT;
+  const { value: result, cancelled } = withHitLimit(limit, () => calculateUnlimited(raw));
+  if (cancelled) {
+    const max = Math.round(cancelled.max).toLocaleString('en-US');
+    result.assumptions = [...result.assumptions ?? [], `【限伤】对 Boss 的单次伤害达到 ${BOSS_HIT_LIMIT.toLocaleString('en-US')} 时整次作废，按 0 计（本次最高单次约 ${max}）`];
+    result.notes.push(`限伤：单次伤害向上取整后达到 ${BOSS_HIT_LIMIT} 的伤害整次作废，不截断；可在情景选项关闭。来源：社区反馈与同人复刻拆包记录，待官方确认`);
+  }
+  return result;
+}
+
+function calculateUnlimited(raw: CalcInput): CalcResult {
   // 按间隔倒地展开到窗口与击杀探测（1800 秒）中较长者，之后与手填时刻一样处理。
   const input = raw.scenario?.allyDefeatEverySec === undefined ? raw
     : { ...raw, scenario: expandAllyDefeats(raw.scenario, Math.max(raw.durationSec ?? 180, 1800)) };
@@ -381,9 +405,57 @@ function simulate(input: CalcInput, windowOnly: boolean, window?: SwiftWindow, d
   const firstSkill = process.firstSkill ?? (model.skill
     ? firstSkillAt(process.firstCast ?? estimateFirstCast(external, spLevel, model), model.duration) : undefined);
   const firstCast = firstSkill?.start;
+  // 竞技旗倍率在命中之后放大伤害：放大后达到限伤的命中整次作废。
+  // loss(scale) 给出这些命中（未放大口径）的累计曲线，叠加曲线先扣掉它们再放大。
+  // 只有本次计算见到的最高单次伤害乘倍率后可能达到限伤时才重算，其余情况不受影响。
+  function hitLimitLoss() {
+    const cap = currentHitLimit();
+    if (!Number.isFinite(cap) || !external.timedDamageScale.length) return undefined;
+    const peak = hitPeak();
+    const none = () => 0;
+    const base = memo(ramp ? ramp.at : (t: number) => timeline(model, spLevel, t, Infinity).totalDamage);
+    const cache = new Map<string, (t: number) => number>();
+    let max = 0;
+    const loss = (scale: number) => {
+      const key = String(scale);
+      const cached = cache.get(key);
+      if (cached) return cached;
+      // 本档倍率下最高单次伤害也达不到限伤：没有命中作废，不必重算。
+      if (scale <= 1 || Math.ceil(peak * scale) < cap) { cache.set(key, none); return none; }
+      // 试算：同一配置按“结算后 ×scale”判限伤，作废记录不直接计入结果。
+      const trial = <T>(run: () => T) => {
+        const { value, cancelled } = withHitLimit(cap, () => withHitScale(() => scale, run), { report: false });
+        if (cancelled) max = Math.max(max, cancelled.max);
+        return value;
+      };
+      const lowModel = trial(() => build(external));
+      if (external.bondStacks && !lowModel.nativeRotation) {
+        lowModel.rebuild = (stackStats, elapsed, damageEvents) => {
+          const next = build(effectsAt(damageEvents));
+          return next.rebuild?.(stackStats, elapsed, damageEvents) ?? next;
+        };
+      }
+      // 分段面板的构建与边界预计算也在试算作用域内。
+      const lowRamp = override && !lowModel.nativeRotation
+        ? trial(() => stackRamp({ external, effectsAt, build, level: spLevel, model: lowModel, operator: operator.charId, elementModule })) : undefined;
+      const low = memo(t => trial(() => lowRamp ? lowRamp.at(t) : timeline(lowModel, spLevel, t, Infinity).totalDamage));
+      const curve = memo(t => Math.max(0, base(t) - low(t)));
+      cache.set(key, curve);
+      return curve;
+    };
+    // 竞技旗窗口内确有命中被作废时，计入结果的限伤说明。区间与计伤一致：左闭右开，倍率切换时刻的命中归下一档。
+    const hit = scaleWindows(external.timedDamageScale).some(s => s.scale > 1 && s.from <= durationSec && (s.until <= durationSec
+      ? leftLimit(loss(s.scale), s.until) : loss(s.scale)(durationSec)) - leftLimit(loss(s.scale), s.from) > 1e-6);
+    if (hit) {
+      noteCancelled(max);
+      process.notes = [...process.notes, '近似：竞技旗放大后达到限伤而作废的命中，按累计伤害扣除；未回溯这些命中对灼燃、叠层等后续状态的影响'];
+    }
+    return loss;
+  }
   // 竞技旗倍率与灼燃条随时间变化：叠加在累计伤害曲线上，重算窗口总伤与击杀用时。
   let curveAt = raw;
-  const timed = equipCurve({ external, boss, model, cycle: process.cycle, raw, durationSec, operator: operator.charId });
+  const lost = hitLimitLoss();
+  const timed = equipCurve({ external, boss, model, cycle: process.cycle, raw, durationSec, operator: operator.charId, lost });
   if (timed) {
     curveAt = timed.at;
     if (timed.at !== raw) process = { ...process, totalDamage: process.totalDamage + timed.at(durationSec) - raw(durationSec) };
@@ -460,7 +532,9 @@ function simulate(input: CalcInput, windowOnly: boolean, window?: SwiftWindow, d
   if (firstSkill && Number.isFinite(firstSkill.start) && model.skill) {
     // 给足最后一点攻击技力的普攻先命中、随后才开技；即使同帧，仍属普通阶段。
     const openingScale = timedDamageScaleAt(external.timedDamageScale, firstSkill.start);
-    const before = leftLimit(curveAt, firstSkill.start) + (firstSkill.preCastDamage ?? 0) * openingScale;
+    // 开技同帧的那一击若因竞技旗放大后限伤作废，曲线已扣除，这里也不再加回。
+    const startLoss = lost && openingScale > 1 ? lost(openingScale)(firstSkill.start) - leftLimit(lost(openingScale), firstSkill.start) : 0;
+    const before = leftLimit(curveAt, firstSkill.start) + Math.max(0, (firstSkill.preCastDamage ?? 0) - startLoss) * openingScale;
     if (firstSkill.start > 1e-9) normal = { ...normal, dps: Math.max(0, before / firstSkill.start) };
     const length = firstSkill.end - firstSkill.start;
     if (skillPhase && model.lifecycle !== 'instant' && length > 1e-9 && Number.isFinite(length)) {

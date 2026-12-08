@@ -8,6 +8,7 @@ import { integrate, type Segment } from '../../timeline.ts';
 import { arcaneOnly, overrideBase, phase, withFirstSkill } from './shared.ts';
 import { moduleElement, type ElementStage } from './module-element.ts';
 import { isDotSource } from '../../effects/skill-bonds.ts';
+import { currentHitLimit, currentHitScale, unlimited } from '../../damage.ts';
 import { optionValue } from './options.ts';
 
 const lock = { id: 'logos.lockContinuity', kind: 'int', default: 0, min: -1, max: 40,
@@ -80,11 +81,36 @@ export const logosOverride: SkillOverride = (context, generic) => {
   const lockWindows = reset > 0
     ? Array.from({ length: Math.ceil(level.duration / reset) }, (_, i) => Math.min(reset, level.duration - i * reset))
     : [level.duration];
-  const lockedSegments = (base: PhaseResult, top: PhaseResult): Segment[] => lockWindows.flatMap(duration => {
-    const rising = Math.min(duration, lockRamp);
-    return [{ duration: rising, dps: base.dps, slope: (top.dps - base.dps) / lockRamp },
-      ...(duration > rising ? [{ duration: duration - rising, dps: top.dps }] : [])];
-  });
+  // 爬升段 [0, length)：各分项按未作废口径从 lo 线性升到 hi（满层用时 ramp）；单段伤害（含竞技旗等结算后倍率）越过限伤之后该分项整段作废。
+  // 未开启限伤时等同于整体线性插值。
+  const rising = (lo: PhaseResult, hi: PhaseResult, length: number, ramp: number): Segment[] => {
+    const cap = currentHitLimit();
+    if (!Number.isFinite(cap) || lo.components.length !== hi.components.length) return [{ duration: length, dps: lo.dps, slope: (hi.dps - lo.dps) / ramp }];
+    const scale = lo.components.map(c => currentHitScale(c.damageType));
+    const perHit = (i: number, t: number) => (lo.components[i]!.perHit + (hi.components[i]!.perHit - lo.components[i]!.perHit) * t / ramp) * scale[i]!;
+    const cuts = lo.components.map((c, i) => {
+      const a = c.perHit * scale[i]!, b = hi.components[i]!.perHit * scale[i]!;
+      // 向上取整后达到 cap 即作废：单段超过 cap − 1 的时刻。
+      return b > a && Math.ceil(a) < cap && Math.ceil(b) >= cap ? (cap - 1 - a) / (b - a) * ramp : NaN;
+    }).filter(t => t > 0 && t < length);
+    const bounds = [0, ...[...new Set(cuts)].sort((a, b) => a - b), length];
+    return bounds.slice(0, -1).map((from, k) => {
+      const mid = (from + bounds[k + 1]!) / 2;
+      const live = lo.components.map((_, i) => i).filter(i => Math.ceil(perHit(i, mid)) < cap);
+      const slope = live.reduce((n, i) => n + (hi.components[i]!.dps - lo.components[i]!.dps) / ramp, 0);
+      return { duration: bounds[k + 1]! - from, dps: live.reduce((n, i) => n + lo.components[i]!.dps, 0) + slope * from, slope };
+    });
+  };
+  /** S2 技能期：每个锁定窗口从零层线性爬升，满层后保持上限。 */
+  const s2Segments = (): Segment[] => {
+    const baseScale = bb['attack@atk_scale_base']!, topScale = baseScale + bb['attack@atk_scale_delta']! * maxStacks;
+    const lo = unlimited(() => make(true, baseScale, interval)), hi = unlimited(() => make(true, topScale, interval));
+    const top = make(true, topScale, interval);
+    return lockWindows.flatMap(duration => {
+      const length = Math.min(duration, lockRamp);
+      return [...rising(lo, hi, length, lockRamp), ...(duration > length ? [{ duration: duration - length, dps: top.dps }] : [])];
+    });
+  };
   let active: Segment[];
   if (skill.skillId.endsWith('_1')) {
     model.lifecycle = 'permanent';
@@ -98,7 +124,7 @@ export const logosOverride: SkillOverride = (context, generic) => {
     const base = make(true, bb['attack@atk_scale_base'], bb['attack@cooldown']);
     const top = make(true, bb['attack@atk_scale_base']! + bb['attack@atk_scale_delta']! * bb['attack@max_stack_cnt']!, bb['attack@cooldown']);
     const ramp = bb['attack@cooldown']! * bb['attack@max_stack_cnt']!;
-    active = reset > 0 ? lockedSegments(base, top) : [{ duration: ramp, dps: base.dps, slope: (top.dps - base.dps) / ramp }, { duration: level.duration - ramp, dps: top.dps }];
+    active = s2Segments();
     const mix = reset > 0 ? lockWindows.reduce((sum, seconds) => {
       const rising = Math.min(seconds, ramp);
       return sum + rising - rising ** 2 / (2 * ramp);
@@ -151,10 +177,7 @@ export const logosOverride: SkillOverride = (context, generic) => {
       let ends = 0;
       const segments = (): Segment[] => {
         if (skill.skillId.endsWith('_2')) {
-          const ramp = bb['attack@cooldown']! * bb['attack@max_stack_cnt']!;
-          const base = make(true, bb['attack@atk_scale_base'], bb['attack@cooldown']);
-          const top = make(true, bb['attack@atk_scale_base']! + bb['attack@atk_scale_delta']! * bb['attack@max_stack_cnt']!, bb['attack@cooldown']);
-          return reset > 0 ? lockedSegments(base, top) : [{ duration: ramp, dps: base.dps, slope: (top.dps - base.dps) / ramp }, { duration: level.duration - ramp, dps: top.dps }];
+          return s2Segments();
         }
         const p = make(true);
         return [{ duration: model.duration, dps: p.dps, executeBelow: model.duration === Infinity ? p.stats.atk * bb['attack@kill_atk_scale']! : undefined }];

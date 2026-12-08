@@ -1,4 +1,5 @@
 import { defineRotation } from '../rotation.ts';
+import { limitedPerHit, unlimited } from '../../../damage.ts';
 import { isBlocked, phase, type PhaseOptions } from '../shared.ts';
 import type { OverrideContext } from '../index.ts';
 import { battleEffects, type BattleEffects } from '../../../effects/common.ts';
@@ -70,10 +71,15 @@ export function operatorRotation(type: DamageType, decide: (mechanic: Mechanic) 
           modifiers: external.modifiers.filter(m => m.kind === 'fragile'),
           defPenetrationPct: 0, resPenetrationPct: 0, defPenetrationFixed: defPenetrationFixed ?? 0, resPenetrationFixed: 0 });
         const opts = { ...(token ? {} : { atk: body.atk, speed: body.speed, delay: body.delay, modifiers: body.modifiers }), ...extra };
-        const p = strike(opts, separate, token);
+        // 保底在伤害结算之后：先按未作废的伤害取保底，再对最终单次伤害判限伤。
+        // 差额（强化攻击替换已计入的普通攻击）则两次完整命中各自判限伤后再相减。
+        const floor = floorRatio !== undefined;
+        const p = floor ? unlimited(() => strike(opts, separate, token)) : strike(opts, separate, token);
         const c = { ...p.components[0]!, label, source: `${cast ? 'cast' : token ? 'token' : 'talent'}:${ctx.operator.charId}:${label}` };
-        if (subtractScale !== undefined) c.perHit -= strike({ ...opts, scale: subtractScale }, separate, token).components[0]!.perHit;
+        // 差额结算在开技帧：强化命中作废时差额为负，会让累计伤害倒退，这里不低于 0（近似：保留被替换的普通命中）。
+        if (subtractScale !== undefined) c.perHit = Math.max(0, c.perHit - strike({ ...opts, scale: subtractScale }, separate, token).components[0]!.perHit);
         if (floorRatio !== undefined) c.perHit = Math.max(c.perHit, p.stats.atk * floorRatio);
+        if (floor) c.perHit = limitedPerHit(c.perHit);
         c.dps = c.perHit * c.hitsPerSec;
         if (cast) { c.dps = 0; c.hitsPerSec = 0; }
         result.components.push(c);

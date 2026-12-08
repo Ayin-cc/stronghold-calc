@@ -31,12 +31,20 @@ export interface RenewalPlan {
 }
 const elapsed = (parts: Segment[]) => parts.reduce((sum, s) => sum + s.duration, 0);
 const round = (n: number) => Math.round(n * 1e9) / 1e9;
+/** 判断伤害是否停止增长的时刻（逻辑秒）。 */
+const STALL_CHECK = 3600;
 export function firstCrossing(at: (t: number) => number, hp: number, guess: number) {
   if (!Number.isFinite(hp)) return Infinity;
   if (at(0) >= hp) return 0;
-  let lo = 0, lower = at(0), hi = Math.max(1, guess), upper = at(hi);
+  // 先确认伤害仍在增长：后半小时（1800–3600 秒）完全不增长时（如限伤让每次伤害都作废）不会再到达血量，
+  // 直接判定无法击杀，避免逐次模拟到极远处耗尽内存。其余情况按原搜索，结果不变。
+  let stall: boolean | undefined;
+  const stalled = () => stall ??= (() => { const late = at(STALL_CHECK); return late < hp && late - at(STALL_CHECK / 2) <= 1e-9 * Math.max(1, late); })();
+  let lo = 0, lower = at(0), hi = Math.max(1, guess);
+  if (hi > STALL_CHECK && stalled()) return Infinity;
+  let upper = at(hi);
   for (let i = 0; upper < hp; i++) {
-    if (i >= 40) return Infinity;
+    if (i >= 40 || hi * 2 > STALL_CHECK && stalled()) return Infinity;
     lo = hi; lower = upper; hi *= 2; upper = at(hi);
   }
   for (let i=0; i<52 && hi-lo>1e-8; i++) {

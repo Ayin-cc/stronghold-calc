@@ -1,4 +1,4 @@
-import { damage, type CombatTarget } from '../../damage.ts';
+import { damage, unlimited, type CombatTarget } from '../../damage.ts';
 import { battleEffects } from '../../effects/common.ts';
 import type { StatModifier } from '../../stats.ts';
 import { firstCrossing, renewalCurve, swiftRefundSucceeds } from '../../swift.ts';
@@ -34,7 +34,8 @@ export const chen3Override: SkillOverride = (context, generic) => {
       reductionFixed: e.defReductionFixed, penetrationFixed: e.defPenetrationFixed, penetrationPct: e.defPenetrationPct };
     const arts = { attack, type: 'arts' as const, resistance: boss.attributes?.magicResistance,
       reductionFixed: reduction(), penetrationFixed: e.resPenetrationFixed, penetrationPct: e.resPenetrationPct };
-    const p = damage(physical).perHit, a = damage(arts).perHit;
+    // 先按未作废的理论伤害选类型，选定后的结算再判限伤。
+    const p = unlimited(() => damage(physical).perHit), a = unlimited(() => damage(arts).perHit);
     const type: 'arts' | 'physical' = Math.abs(p - a) < 1e-9 ? original : p > a ? 'physical' : 'arts';
     const result = damage({ ...(type === 'physical' ? physical : arts), target: boss, modifiers: e.modifiers });
     return { damageType: type, perHit: result.perHit, derivation: [...e.derivation,

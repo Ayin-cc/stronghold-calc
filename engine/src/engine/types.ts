@@ -376,6 +376,8 @@ export interface ScenarioOptions {
   /** 每隔多少秒有一名其他地面干员被击倒（第一次在该秒数时）；0 或缺省不计。与 allyDefeats 合并。 */
   allyDefeatEverySec?: number;
   bossCoverage?: 'always' | 'skill' | 'normal';
+  /** 限伤：对 Boss 的单次伤害达到 300000 时整次作废；缺省开启，false 关闭。 */
+  hitLimit?: boolean;
 }
 
 export interface CalcInput extends ManualStatBonuses {

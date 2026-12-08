@@ -1,4 +1,5 @@
 import { swiftLockNote, swiftNote } from '../../swift.ts';
+import { artsFraction, unlimited, withHitScale } from '../../damage.ts';
 import { swiftRecovery } from './swift.ts';
 import { isDotSource } from '../../effects/skill-bonds.ts';
 import type { DamageComponent, PhaseResult } from '../../types.ts';
@@ -53,7 +54,7 @@ export const oxiOverride: SkillOverride = (context, generic) => {
     ? 'S2 按 Boss 基础普攻到达时刻触发，攻击叠层作用于后续伤害；庇护与治疗不推算生存。'
     : '塔露拉S2要求受击才触发：满血不受击场景下不触发反击、治疗、庇护或攻防叠层。'];
 
-  const makePhase = (active: boolean, rage: number, burning: boolean, overload: boolean, elapsed: number, damageEvents = 0, stacks = 0) => {
+  const rawPhase = (active: boolean, rage: number, burning: boolean, overload: boolean, elapsed: number, damageEvents = 0, stacks = 0) => {
     const e = active && (s3 || s2) ? { ...arcaneOnly(external), attackScale: 1 } : external;
     const source = `skill:${skill.skillId}`;
     const p = phase(context, e, { ownerActions: active && (s3 || s2) ? 0 : 1, active, elapsed, damageEvents,
@@ -76,15 +77,27 @@ export const oxiOverride: SkillOverride = (context, generic) => {
     // 簇火是场地固定频率，攻速和攻击间隔修正均不改变生成频率。
     const rageScale = 1 + rage * talent.arcane_step!;
     p.components = p.components.map(c => {
-      const factor = c.damageType === 'arts' || c.damageType === 'elemental' ? rageScale : 1;
-      return { ...c, perHit: c.perHit * factor, dps: c.dps * factor };
+      // 概率分支类型不同时（如普通分支法术、触发分支物理），只放大其中的法术部分。
+      const share = artsFraction(c);
+      const factor = c.damageType === 'elemental' ? rageScale : 1 + (rageScale - 1) * share;
+      // 法伤占比随之更新，灼燃积累按放大后的法伤计。
+      const derivation = share > 0 && share < 1 && factor !== 1 ? c.derivation.map(step => step.source === 'formula:artsFraction'
+        ? { ...step, value: share * rageScale / factor } : step) : c.derivation;
+      return { ...c, perHit: c.perHit * factor, dps: c.dps * factor, derivation };
     });
     p.dps = p.components.reduce((n, c) => n + (c.countsTowardDps ? c.dps : 0), 0);
     return p;
   };
+  // 怒火倍率乘在结算后的单次伤害上：限伤按乘完后的单次伤害判定，概率分支各自判定。
+  const makePhase: typeof rawPhase = (...args) => {
+    const rageScale = 1 + args[1] * talent.arcane_step!;
+    return withHitScale(type => type === 'arts' || type === 'elemental' ? rageScale : 1, () => rawPhase(...args));
+  };
   const maxStacks = Math.round(talent.arcane_max! / talent.arcane_step!);
-  const steadyDamage = makePhase(false, maxStacks, false, false, Infinity).dps + (s2 ? 0
-    : makePhase(true, maxStacks, false, true, Infinity).dps + makePhase(true, maxStacks, true, true, Infinity).dps);
+  // 只用来判断后续是否还会造成伤害：按未作废的伤害判断，避免满怒火试算整段作废而提前结束模拟。
+  const steadyDamage = unlimited(() => makePhase(false, maxStacks, false, false, Infinity).dps + (s2 ? 0
+    : makePhase(true, maxStacks, false, true, Infinity).dps + makePhase(true, maxStacks, true, true, Infinity).dps));
+  const STALL_SEC = 1800;
   type Stage = { duration: number; active: boolean; rage: number; overload?: boolean; burst?: boolean; stacks?: number };
   const incoming = receiving ? bossAttackInterval(boss).interval : Infinity;
   const firstRetaliation = Number.isFinite(incoming) ? Math.max(incoming, Math.ceil(firstWait / incoming - 1e-9) * incoming) : Infinity;
@@ -134,7 +147,7 @@ export const oxiOverride: SkillOverride = (context, generic) => {
   }
   const run = (duration: number, hp: number, collect = false) => {
     const state = { buildup: 0, remaining: 0 };
-    let time = 0, total = 0, dealt = 0, kill = hp <= 0 ? 0 : Infinity;
+    let time = 0, total = 0, dealt = 0, kill = hp <= 0 ? 0 : Infinity, lastHit = 0;
     const clock = new ShredClock(external);
     let skillDamage = 0, cycleDamage = 0;
     const parts = new Map<string, DamageComponent>();
@@ -144,6 +157,7 @@ export const oxiOverride: SkillOverride = (context, generic) => {
       if (time <= duration) total += amount * (seconds > 0 ? Math.min(seconds, duration - time) / seconds : 1);
       if (kill === Infinity && amount > 0 && dealt + amount >= hp) kill = time + seconds * (hp - dealt) / amount;
       dealt += amount;
+      if (amount > 0) lastHit = time;
       if (collect && active && time < firstEnd) {
         skillDamage += amount;
         for (const c of components) {
@@ -161,6 +175,8 @@ export const oxiOverride: SkillOverride = (context, generic) => {
       if (stage.active && (!wasActive || stage.burst) && time <= duration) casts.push(time);
       wasActive = stage.active;
       if (time >= duration && steadyDamage === 0 && !external.timedStats.some(x => x.until > time)) break;
+      // 限伤可能让所有命中都作废：窗口之后连续 1800 秒没有伤害即停止，按无法击杀处理。
+      if (time >= duration && time - lastHit > STALL_SEC) break;
       if (time >= duration && (kill !== Infinity || !Number.isFinite(hp)) && stage.duration > 0) break;
       let left = stage.duration;
       if (stage.burst) {

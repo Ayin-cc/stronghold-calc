@@ -35,9 +35,9 @@ it('schema 只向有相关干员、技能、装备或已激活盟约的输入提
   const input = setup('judge', 3).input;
   const ids = (patch?: Partial<CalcInput>) => scenarioOptionsSchema({ ...input, ...patch }).map(option => option.id);
   expect(scenarioOptionsSchema()).toEqual([]);
-  expect(ids()).toEqual(['bossAttackTarget', 'bossCoverage']);
+  expect(ids()).toEqual(['bossAttackTarget', 'bossCoverage', 'hitLimit']);
   expect(ids({ bonds: [raid] })).not.toContain('raidBuffQualified');
-  expect(ids({ bonds: [indom] })).toEqual(['bossAttackTarget', 'selfDefeatAtSec', 'allyDefeats', 'allyDefeatEverySec', 'bossCoverage']);
+  expect(ids({ bonds: [indom] })).toEqual(['bossAttackTarget', 'selfDefeatAtSec', 'allyDefeats', 'allyDefeatEverySec', 'bossCoverage', 'hitLimit']);
   expect(ids({ equips: ['chess_item_4_09_e_a'] })).toContain('allyDefeats');
   expect(scenarioOptionsSchema({ ...setup('skadi', 2).input, bonds: [raid] }).map(o => o.id)).toContain('raidBuffQualified');
   expect(operatorOptionsSchema(setup('blaze2', 2).input.charId, 'skchr_blaze2_2')).toEqual([]);

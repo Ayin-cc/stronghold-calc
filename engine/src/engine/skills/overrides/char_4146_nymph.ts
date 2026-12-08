@@ -61,10 +61,11 @@ export const nymphOverride: SkillOverride = (context, generic) => {
     components[0]!.source = partSource;
     return components;
   };
+  const STALL_SEC = 1800;
   const run = (duration: number, hp: number, collect = false) => {
     const clock = new ShredClock(e);
     const state = { buildup: 0, remaining: 0 };
-    let time = 0, dealt = 0, total = 0, kill = hp <= 0 ? 0 : Infinity, stacks = 0;
+    let time = 0, dealt = 0, total = 0, kill = hp <= 0 ? 0 : Infinity, stacks = 0, lastHit = 0;
     let active = false, nextCast = first, skillEnd = Infinity, soulScale = 0, ends = 0, ownBurst = true;
     const casts: number[] = [];
     const splashes: number[] = [];
@@ -76,6 +77,7 @@ export const nymphOverride: SkillOverride = (context, generic) => {
       const amount = components.reduce((n, c) => n + (seconds > 0 ? c.dps * seconds : c.perHit * c.hitsPerAttack), 0);
       if (time <= duration) total += seconds > 0 ? amount * Math.min(seconds, duration - time) / seconds : amount;
       if (kill === Infinity && amount > 0 && dealt + amount >= hp) kill = time + seconds * (hp - dealt) / amount;
+      if (amount > 0) lastHit = time;
       dealt += amount;
       if (collect && time >= first && time < displayEnd) {
         skillDamage += skillComponents.reduce((n, c) => n + (seconds > 0 ? c.dps * seconds : c.perHit * c.hitsPerAttack), 0);
@@ -104,8 +106,8 @@ export const nymphOverride: SkillOverride = (context, generic) => {
       }
       if (state.remaining > 0) soulScale = Math.max(soulScale, bb.element_atk_scale!);
     };
-    const canDamage = normal.dps > 0 || initial.dps > 0;
-    while (time <= duration || (kill === Infinity && Number.isFinite(hp) && canDamage)) {
+    // 击杀模拟在窗口之后连续 STALL_SEC 秒没有伤害即停止（如命中全部因限伤作废），判定无法击杀。
+    while (time <= duration || (kill === Infinity && Number.isFinite(hp) && time - lastHit <= STALL_SEC)) {
       if (active && time >= skillEnd) { active = false; skillEnd = Infinity; nextCast = time + afterEnd(ends++, time); }
       while (time >= nextCast && Number.isFinite(nextCast)) {
         if (time <= duration) casts.push(time);

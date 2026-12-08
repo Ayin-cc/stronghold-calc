@@ -99,5 +99,7 @@ export function scenarioOptionsSchema(input: Partial<CalcInput> = {}): OptionDef
       desc: '在共用时间轴内，脱靶阶段不会直接命中 Boss 或获得攻击技力。',
       choices: [{ value: 'always', label: '全程' }, { value: 'skill', label: '仅技能期' }, { value: 'normal', label: '仅非技能期' }] });
   }
+  options.push({ id: 'hitLimit', kind: 'toggle', default: true, label: '按限伤计算',
+    desc: '对 Boss 的单次伤害达到 300000 时整次作废（记 0，不截断）。' });
   return options;
 }

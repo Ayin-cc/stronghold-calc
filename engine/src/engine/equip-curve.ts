@@ -1,4 +1,4 @@
-import { artsFraction, damage, type CombatTarget } from './damage.ts';
+import { artsFraction, currentHitLimit, damage, hitPeak, type CombatTarget } from './damage.ts';
 import { leftLimit } from './timeline.ts';
 import type { BattleEffects } from './effects/common.ts';
 import { burningProfile } from './effects/elemental.ts';
@@ -26,23 +26,33 @@ export function timedDamageScaleAt(steps: BattleEffects['timedDamageScale'], t: 
   return steps.reduce((scale, s) => t >= s.from && t < s.until ? scale * s.scale : scale, 1);
 }
 
+/** 倍率分段：相邻边界之间的合计倍率，只保留不为 1 的段。 */
+export function scaleWindows(steps: BattleEffects['timedDamageScale']) {
+  const boundaries = [...new Set(steps.flatMap(s => [s.from, s.until]))].sort((a, b) => a - b);
+  return boundaries.slice(0, -1).map((from, i) => ({
+    from, until: boundaries[i + 1]!, scale: timedDamageScaleAt(steps, from),
+  })).filter(s => s.scale !== 1);
+}
+
+/** 倍率 scale 下因限伤作废的那部分伤害（未放大口径）的累计曲线。 */
+export type HitLimitLoss = (scale: number) => Curve;
+
 /**
  * 按部署后时间变化的伤害倍率：[from, until) 内造成的伤害整体 ×scale。
  * 倍率与其他增伤分区相乘，等价于把这段时间内的累计伤害增量放大。
+ * lost 给出时，放大后达到限伤的命中整次作废：先从增量中扣掉，再放大。
  */
-export function scaledCurve(at: Curve, steps: BattleEffects['timedDamageScale']): Curve {
-  const boundaries = [...new Set(steps.flatMap(s => [s.from, s.until]))].sort((a, b) => a - b);
-  const windows = boundaries.slice(0, -1).map((from, i) => ({
-    from, until: boundaries[i + 1]!, scale: timedDamageScaleAt(steps, from),
-  })).filter(s => s.scale !== 1);
+export function scaledCurve(at: Curve, steps: BattleEffects['timedDamageScale'], lost?: HitLimitLoss): Curve {
+  const windows = scaleWindows(steps);
+  const span = (curve: Curve, s: { from: number; until: number }, t: number) =>
+    // 部署瞬间（0 秒）的瞬时伤害也在倍率内。
+    (t < s.until ? curve(t) : leftLimit(curve, s.until)) - leftLimit(curve, s.from);
   return t => {
     let sum = at(t);
     for (const s of windows) {
       if (t < s.from) break;
-      // 部署瞬间（0 秒）的瞬时伤害也在倍率内。
-      const start = leftLimit(at, s.from);
-      const end = t < s.until ? at(t) : leftLimit(at, s.until);
-      sum += (s.scale - 1) * (end - start);
+      sum += (s.scale - 1) * span(at, s, t);
+      if (lost && s.scale > 1) sum -= s.scale * span(lost(s.scale), s, t);
     }
     return sum;
   };
@@ -115,16 +125,18 @@ interface CurveInput {
   raw: Curve;
   durationSec: number;
   operator: string;
+  /** 竞技旗放大后触发限伤而作废的伤害；不会触发时不给。 */
+  lost?: HitLimitLoss;
 }
 /** 装备中随时间变化的部分（竞技旗倍率、灼燃条），叠加在时间过程的累计伤害曲线上。无此类装备时返回 undefined。 */
-export function equipCurve({ external, boss, model, cycle, raw, durationSec, operator }: CurveInput): { at: Curve; notes: string[]; assumptions: string[] } | undefined {
+export function equipCurve({ external, boss, model, cycle, raw, durationSec, operator, lost }: CurveInput): { at: Curve; notes: string[]; assumptions: string[] } | undefined {
   const notes: string[] = [];
   const assumptions: string[] = [];
   const burning = external.burning && !model.ownsBurning && !ownBurning.has(operator) ? external.burning : undefined;
   if (external.burning && !burning) assumptions.push('【灼燃维式重锤】装备损伤与本体灼燃共用同一条元素条和爆发冷却');
   if (!external.timedDamageScale.length && !burning) return assumptions.length ? { at: raw, notes, assumptions } : undefined;
   let at = memo(raw);
-  if (external.timedDamageScale.length) at = memo(scaledCurve(at, external.timedDamageScale));
+  if (external.timedDamageScale.length) at = memo(scaledCurve(at, external.timedDamageScale, lost));
   if (burning) {
     const profile = burningProfile(boss, external);
     const share = artsShare(model, cycle);
@@ -136,6 +148,11 @@ export function equipCurve({ external, boss, model, cycle, raw, durationSec, ope
     const curve = burningCurve(at, { rate: burning.ratio * share * profile.buildupMultiplier, threshold: profile.threshold, lock: profile.duration,
       burst: profile.burstDamage, windowGain: gain * share, horizon: Math.max(180, durationSec) });
     at = curve.at;
+    // 锁条减抗增伤按循环平均法伤占比折算在累计曲线上，无法逐段判限伤：放大后（含与竞技旗叠乘）可能达到限伤时如实说明。
+    const flagMax = Math.max(1, ...scaleWindows(external.timedDamageScale).map(w => w.scale));
+    if (gain > 0 && Math.ceil(hitPeak() * flagMax * (1 + gain)) >= currentHitLimit()) {
+      notes.push('近似：灼燃锁条期间的减抗增伤按累计伤害折算，放大后的单段伤害未判限伤，锁条期间的伤害可能偏高');
+    }
     notes.push('近似：灼燃损伤按法术伤害在全部伤害中的循环平均占比积累，减抗增伤按同一占比折算；未计技能自身的减抗与穿透对减抗收益的影响');
   }
   return { at, notes, assumptions };

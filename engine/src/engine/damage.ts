@@ -68,12 +68,81 @@ export interface DamageResult {
 }
 const typeName: Record<WeaknessType, string> = { physical: '物理', arts: '法术' };
 /**
+ * 限伤：对领袖的单次伤害向上取整后达到 300000 即整次作废（记 0，不截断）。
+ * 来源：社区反馈“一次超过30w会被卡掉”；同人复刻 sganggs/Stronghold-Protocol 的拆包记录 AutoChessBattleConst.MAX_BATTLE_DAMAGE = 300000。
+ */
+export const BOSS_HIT_LIMIT = 300000;
+let hitLimit = Infinity;
+type Cancelled = { count: number; max: number };
+let cancelled: Cancelled | undefined;
+/** 当前限伤范围内见到的最高单次伤害（已乘 hitScale），用于判断倍率叠加后是否可能触发限伤。 */
+let peak = 0;
+/** 结算后还会再乘的倍率（按伤害类型）：限伤按乘完后的单次伤害判定。 */
+type HitScale = (type: DamageType) => number;
+let hitScale: HitScale | undefined;
+/**
+ * 在 run 期间按 limit 判定单次伤害作废；返回 run 的结果及期间被作废的伤害（无则 undefined）。
+ * report 为 false 时作废记录不并入外层（试算用）。
+ */
+export function withHitLimit<T>(limit: number, run: () => T, { report = true } = {}): { value: T; cancelled?: Cancelled } {
+  const [outerLimit, outerCancelled, outerPeak] = [hitLimit, cancelled, peak];
+  hitLimit = limit; cancelled = undefined; peak = 0;
+  let inner: Cancelled | undefined;
+  let innerPeak = 0;
+  try {
+    const value = run();
+    // run 内的 limitHit 会改写 cancelled，TypeScript 的收窄看不到。
+    inner = cancelled as Cancelled | undefined;
+    return { value, cancelled: inner };
+  } finally {
+    innerPeak = peak;
+    // 嵌套调用的作废记录并入外层，外层结束时一并报告。
+    hitLimit = outerLimit;
+    peak = report ? Math.max(outerPeak, innerPeak) : outerPeak;
+    cancelled = !report || !Number.isFinite(outerLimit) || !inner ? outerCancelled : mergeCancelled(outerCancelled, inner);
+  }
+}
+const mergeCancelled = (a: Cancelled | undefined, b: Cancelled): Cancelled =>
+  ({ count: (a?.count ?? 0) + b.count, max: Math.max(a?.max ?? 0, b.max) });
+/** run 内结算的伤害之后还会 ×scale(type)：限伤按放大后的单次伤害判定，返回值仍是未放大的伤害（作废时为 0）。 */
+export function withHitScale<T>(scale: HitScale, run: () => T): T {
+  const outer = hitScale;
+  hitScale = outer ? type => outer(type) * scale(type) : scale;
+  try { return run(); } finally { hitScale = outer; }
+}
+/** 不判限伤地试算（例如比较两种结算方式时取未作废的理论伤害）。 */
+export const unlimited = <T>(run: () => T): T => withHitLimit(Infinity, run).value;
+/** 当前生效的限伤阈值（未启用时为 Infinity）。 */
+export const currentHitLimit = () => hitLimit;
+/** 结算之后还会再乘的倍率（withHitScale 内），限伤按乘完后的单次伤害判定。 */
+export const currentHitScale = (type: DamageType) => hitScale?.(type) ?? 1;
+/** 当前限伤范围内目前见到的最高单次伤害。 */
+export const hitPeak = () => peak;
+/** 在 damage() 之外确认有伤害因限伤作废时补记，计入结果的限伤说明。 */
+export function noteCancelled(max: number, count = 1) {
+  if (Number.isFinite(hitLimit) && count > 0) cancelled = mergeCancelled(cancelled, { count, max });
+}
+function limitHit(result: DamageResult): DamageResult {
+  if (result.type === 'none' || result.type === 'heal') return result;
+  const effective = result.perHit * (hitScale?.(result.type) ?? 1);
+  peak = Math.max(peak, effective);
+  if (!(Math.ceil(effective) >= hitLimit)) return result;
+  cancelled = mergeCancelled(cancelled, { count: 1, max: effective });
+  return { ...result, perHit: 0, total: 0, derivation: [...result.derivation,
+    { label: `限伤：单次伤害达到 ${hitLimit}，整次作废`, value: 0, op: 'set', source: 'rule:boss-hit-limit' }] };
+}
+/** 在 damage() 之外再乘倍率的单次伤害，补做限伤判定，返回判定后的单次伤害。 */
+export function limitedPerHit(perHit: number): number {
+  return limitHit({ perHit, total: perHit, derivation: [], type: 'true' }).perHit;
+}
+/**
  * 弱点伤害：把这一段伤害分别按物理伤害和法术伤害各算一遍（防御/法抗、穿透、减防/减抗、5% 保底、增伤与脆弱都按各自类型结算），
  * 造成其中更高的那一种；两者相等时保持原类型。规则来源：游戏内「弱点伤害」说明「根据敌人的防御力与法术抗性变换伤害类型」及玩家确认的取较高者口径。
  */
 function weaknessDamage(input: DamageInput & { weakness: WeaknessSettlement; type: WeaknessType }): DamageResult {
   const { weakness, ...rest } = input;
-  const as = (type: WeaknessType) => damage({ ...rest, ...weakness.byType?.[type], type });
+  // 先按未作废的伤害比较两种类型，选定后再判定限伤。
+  const as = (type: WeaknessType) => withHitLimit(Infinity, () => damage({ ...rest, ...weakness.byType?.[type], type })).value;
   const physical = as('physical');
   const arts = as('arts');
   const gap = physical.perHit - arts.perHit;
@@ -87,7 +156,7 @@ function weaknessDamage(input: DamageInput & { weakness: WeaknessSettlement; typ
     { label: `目标防御 ${defense}、法抗 ${resistance}，本段造成${typeName[chosen]}伤害`, value: pick.perHit, op: 'set', source: weakness.source },
     ...pick.derivation,
   ];
-  return { ...pick, derivation };
+  return limitHit({ ...pick, derivation });
 }
 // 公式及5%保底依据 https://prts.wiki/w/游戏数据基础。
 export function damage(input: DamageInput): DamageResult {
@@ -155,5 +224,5 @@ export function damage(input: DamageInput): DamageResult {
     }
   }
   step('单段最终伤害', perHit); step('每次攻击段数', hits, 'rule:times', 'mul');
-  return { perHit, total: perHit * hits, derivation, type };
+  return limitHit({ perHit, total: perHit * hits, derivation, type });
 }

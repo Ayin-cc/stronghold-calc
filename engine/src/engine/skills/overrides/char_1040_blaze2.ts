@@ -64,10 +64,11 @@ export const blazeOverride: SkillOverride = (context, generic) => {
     p.components[0]!.source = `${source}:dot`;
     return p;
   };
+  const STALL_SEC = 1800;
   const run = (duration: number, hp: number, collect = false) => {
     const clock = new ShredClock(e);
     const state = { buildup: 0, remaining: 0 };
-    let time = 0, dealt = 0, total = 0, kill = hp <= 0 ? 0 : Infinity;
+    let time = 0, dealt = 0, total = 0, kill = hp <= 0 ? 0 : Infinity, lastHit = 0;
     let active = false, nextCast = first, skillEnd = Infinity, ringEnd = 0, snapshot = 0;
     let firstEnd: number | undefined;
     let health = 1, downUntil = 0, buffUntil = 0, ammo = 0, ends = 0;
@@ -78,6 +79,7 @@ export const blazeOverride: SkillOverride = (context, generic) => {
     const add = (amount: number, seconds: number, components: DamageComponent[]) => {
       if (time <= duration) total += seconds > 0 ? amount * Math.min(seconds, duration - time) / seconds : amount;
       if (kill === Infinity && dealt + amount >= hp && amount > 0) kill = time + seconds * (hp - dealt) / amount;
+      if (amount > 0) lastHit = time;
       dealt += amount;
       if (collect && time >= first && time < displayEnd) {
         skillDamage += amount;
@@ -88,8 +90,8 @@ export const blazeOverride: SkillOverride = (context, generic) => {
       }
       if (collect && time >= displayEnd && time < cycleEnd) cycleDamage += amount;
     };
-    const canDamage = normal.dps > 0 || initialSkill.dps > 0;
-    while (time < duration || (kill === Infinity && Number.isFinite(hp) && canDamage)) {
+    // 击杀模拟在窗口之后连续 STALL_SEC 秒没有伤害即停止（如命中全部因限伤作废），判定无法击杀。
+    while (time < duration || (kill === Infinity && Number.isFinite(hp) && time - lastHit <= STALL_SEC)) {
       if (downUntil > 0 && time >= downUntil - 1e-9) {
         downUntil = 0; health = 1;
         if (reviveSp && rate > 0) nextCast = Math.max(time, nextCast - reviveSp / rate);
