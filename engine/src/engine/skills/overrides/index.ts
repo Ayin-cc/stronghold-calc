@@ -38,6 +38,9 @@ import { thorn2Override } from './char_1039_thorn2.ts';
 import { ulpiaOverride } from './char_4145_ulpia.ts';
 import { thornsOverride } from './char_293_thorns.ts';
 import { chen3Override } from './char_1050_chen3.ts';
+import { chyueOverride } from './char_2024_chyue.ts';
+import { angel2Override } from './char_1041_angel2.ts';
+import { angelOverride } from './char_103_angel.ts';
 import { wisdelOverride } from './char_1035_wisdel.ts';
 import { wangOverride } from './char_2027_wang.ts';
 import { morphsOverride } from './char_4152_morphs.ts';
@@ -64,6 +67,7 @@ export const overrides: Readonly<Record<string, SkillOverride | undefined>> = {
   char_1050_chen3: chen3Override, char_1035_wisdel: wisdelOverride,
   char_2027_wang: wangOverride, char_4182_oblvns: oblvnsOverride,
   char_4152_morphs: morphsOverride,
+  char_2024_chyue: chyueOverride, char_1041_angel2: angel2Override, char_103_angel: angelOverride,
   char_1037_amiya3: amiya3Override,
   char_4179_monstr: monstrOverride,
   char_4146_nymph: nymphOverride, char_1038_whitw2: whitw2Override, char_1039_thorn2: thorn2Override, char_4145_ulpia: ulpiaOverride, char_293_thorns: thornsOverride, char_350_surtr: surtrOverride, char_2015_dusk: duskOverride, char_4193_lemuen: lemuenOverride, char_4116_blkkgt: degenOverride, char_1040_blaze2: blazeOverride, char_4133_logos: logosOverride, char_180_amgoat: eyjaOverride, char_4064_mlynar: mlynarOverride, char_1046_sbell2: sbellOverride, char_4247_oxi: oxiOverride };

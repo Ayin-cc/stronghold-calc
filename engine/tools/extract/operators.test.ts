@@ -41,9 +41,10 @@ describe('真实生成干员数据', () => {
     }
   });
 
-  it('配置的五名自选干员共享六费棋子，两阶可用全部三个技能', () => {
+  it('配置的自选干员共享六费棋子，两阶可用全部三个技能', () => {
     const diy = operators.filter(op => op.diy);
-    const expectedBonds: Record<string, string> = { 赤刃明霄陈: 'yanShip', 望: 'yanShip', 丰川祥子: 'emptyShip', 维什戴尔: 'emptyShip', 莫菲丝: 'victoriaShip' };
+    const expectedBonds: Record<string, string> = { 赤刃明霄陈: 'yanShip', 望: 'yanShip', 丰川祥子: 'emptyShip', 维什戴尔: 'emptyShip', 莫菲丝: 'victoriaShip',
+      重岳: 'yanShip', 新约能天使: 'emptyShip', 能天使: 'emptyShip' };
     expect(diy.map(op => op.name).sort()).toEqual(Object.keys(expectedBonds).sort());
     for (const op of diy) {
       expect(op.shopLevel).toBe(6);

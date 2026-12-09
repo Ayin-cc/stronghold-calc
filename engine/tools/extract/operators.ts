@@ -312,6 +312,9 @@ export async function extractOperators(cache: string) {
     ['char_4182_oblvns', fallback, 'uniequip_002_oblvns'],
     ['char_1035_wisdel', fallback, 'uniequip_002_wisdel'],
     ['char_4152_morphs', 'victoriaShip', 'uniequip_002_morphs'],
+    ['char_2024_chyue', 'yanShip', 'uniequip_002_chyue'],
+    ['char_1041_angel2', fallback, 'uniequip_002_angel2'],
+    ['char_103_angel', fallback, 'uniequip_002_angel'],
   ] as const;
   const entries: (Shop & { diyBond?: string })[] = [
     ...shops.filter(s => s.chessType !== 'DIY'),

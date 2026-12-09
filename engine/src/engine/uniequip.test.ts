@@ -93,8 +93,8 @@ it('原有干员未选模组时保持默认计算摘要', () => {
   for (const tier of ['a', 'b'] as const) {
     const digest = createHash('sha256');
     for (const { charId, skillIds } of roster) for (const skillId of skillIds) {
-      // 沿用原干员清单与字段验证摘要，新增莫菲丝和 timeline 各由独立测试覆盖。
-      if (charId === 'char_4152_morphs') continue;
+      // 沿用原干员清单与字段验证摘要，后加入的自选干员和 timeline 各由独立测试覆盖。
+      if (['char_4152_morphs', 'char_2024_chyue', 'char_1041_angel2', 'char_103_angel'].includes(charId)) continue;
       const { timeline: _timeline, ...result } = calculate({ ...baseline, charId, tier, skillId, equips: [] });
       for (const phase of [result.normal, result.skill]) if (phase) {
         const { derivation } = phase.stats;

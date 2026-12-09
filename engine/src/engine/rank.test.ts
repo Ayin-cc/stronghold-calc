@@ -22,7 +22,8 @@ describe('全干员无装备排行', { timeout: 30_000 }, () => {
     expect(calculate(alternate.input)).toEqual(alternate.result);
     const diyIds = operators.filter(op => 'diy' in op && op.diy).map(op => op.charId);
     const diyRows = rows.filter(row => diyIds.includes(row.charId));
-    expect(diyRows).toHaveLength(30);
+    // 精锐阶按模组展开：重岳与能天使各两个模组，其余自选各一个；普通阶无模组。
+    expect(diyRows).toHaveLength(54);
     expect(diyRows.every(row => row.result.model === 'override')).toBe(true);
     expect(rows.every(({input}) => input.equips.length === 0)).toBe(true);
     for (const index of [0, Math.floor(rows.length / 2), rows.length - 1]) {

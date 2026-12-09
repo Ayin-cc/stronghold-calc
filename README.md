@@ -143,6 +143,7 @@ npm start
 - [引擎维护](docs/ENGINE.md)涵盖时间口径、计算规则、数据和素材更新。
 - [MCP 接入](docs/MCP.md)涵盖工具参数、示例和响应结构。
 - [BUGLIST](docs/BUGLIST.md)记录可复现的缺陷及修复验证。
+- [待办](docs/TODO.md)记录尚未排期的功能需求。
 
 ## 使用
 

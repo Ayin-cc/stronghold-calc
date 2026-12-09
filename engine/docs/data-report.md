@@ -10,11 +10,11 @@
 
 | 数据 | 数量 |
 |---|---:|
-| operators | 149 |
+| operators | 152 |
 | garrisons | 339 |
-| tokens | 35 |
+| tokens | 36 |
 | ranges | 45 |
-| skills | 407 |
+| skills | 419 |
 | bonds | 26 |
 | equips | 116 |
 | bosses | 16 |
@@ -22,13 +22,13 @@
 
 DIY/空槽共 12 个，包括 `chess_char_5_diy1_a`、`chess_char_5_diy2_a`、`chess_char_5_diy3_a`、`chess_char_5_diy4_a`、`chess_char_5_diy5_a`、`chess_char_5_diy6_a`、`chess_char_6_diy1_a`、`chess_char_6_diy2_a`、`chess_char_6_diy3_a`、`chess_char_6_diy4_a`、`chess_char_6_diy5_a`、`chess_char_6_diy6_a`。
 
-自选干员包括赤刃明霄陈、丰川祥子、莫菲丝、望、维什戴尔。五费与六费自选分别取对应的棋子状态，精锐模组分别为 1 级与 3 级。
+自选干员包括赤刃明霄陈、丰川祥子、莫菲丝、能天使、望、维什戴尔、新约能天使、重岳。五费与六费自选分别取对应的棋子状态，精锐模组分别为 1 级与 3 级。
 
 五费阿米娅的 tmplId 指向医疗模板 char_1037_amiya3，职业、属性、技能和素材都使用该模板。四档练度倍率来自 autoChessData.cultivateEffectList 关联的 char_attribute_mul 黑板，见 meta.json。
 
 ## 精锐模组自选
 
-从 uniequip_table.charEquip 按模板和游戏顺序读取，排除 INITIAL。共 213 个选项，144 名干员有模组，其中 57 名有多个。ISW-A 与 RA-A 共 12 个，仅使用干员和召唤物的属性黑板。
+从 uniequip_table.charEquip 按模板和游戏顺序读取，排除 INITIAL。共 218 个选项，147 名干员有模组，其中 59 名有多个。ISW-A 与 RA-A 共 12 个，仅使用干员和召唤物的属性黑板。
 
 先取当前费用阶的精锐状态，再取 uniEquipVariants[模组 ID]。属性按键覆盖为绝对值，特性与天赋槽按字段覆盖（blackboard 整体替换，null 删除）。同一补丁的天赋槽全部合并后再移除空槽。potentialSteps 存在时整表替换，再按所选潜能执行。缺省字段继承本费用阶的默认模组。召唤物使用相同规则。普通阶没有模组覆盖。
 
@@ -112,8 +112,8 @@ DIY/空槽共 12 个，包括 `chess_char_5_diy1_a`、`chess_char_5_diy2_a`、`c
 
 | 类别 | 有图 / 总数 | 缺失 |
 |---|---:|---:|
-| 干员头像 | 148 / 149 | 1 |
-| 干员立绘 | 147 / 149 | 2 |
+| 干员头像 | 152 / 152 | 0 |
+| 干员立绘 | 150 / 152 | 2 |
 | Boss | 16 / 16 | 0 |
 | 盟约 | 26 / 26 | 0 |
 | 装备 | 116 / 116 | 0 |
@@ -121,8 +121,7 @@ DIY/空槽共 12 个，包括 `chess_char_5_diy1_a`、`chess_char_5_diy2_a`、`c
 缺图逐条清单：
 
 - portrait `char_618_acrbot` “暴躁铁皮”：所有明确候选图片均为 HTTP 404/410
-- avatar `char_4152_morphs` 莫菲丝：素材脚本尚未成功获取
-- portrait `char_4152_morphs` 莫菲丝：素材脚本尚未成功获取
+- portrait `char_4152_morphs` 莫菲丝：所有明确候选图片均为 HTTP 404/410
 
 ## 缺字段、待核对项与跨模式差异
 
